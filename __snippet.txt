@@ -1,0 +1,84 @@
+        'latest_aoi': latest.aoi.name if latest else None,
+        'latest_id': latest.id if latest else None,
+    })
+
+@staff_member_required
+@require_http_methods(["GET"])
+def admin_dashboard_summary(request):
+    from collections import Counter
+    from django.contrib.auth.models import User
+    total = SearchHistory.objects.count()
+    total_users = User.objects.count()
+    by_month = Counter()
+    top_aois = Counter()
+    satisfied_yes = 0
+    satisfied_no = 0
+    reasons = Counter()
+
+    for sh in SearchHistory.objects.select_related('aoi').all():
+        if sh.search_date:
+            key = sh.search_date.strftime('%Y-%m')
+            by_month[key] += 1
+        if sh.aoi:
+            top_aois[sh.aoi.name] += 1
+        if sh.satisfied is True:
+            satisfied_yes += 1
+        elif sh.satisfied is False:
+            satisfied_no += 1
+            if sh.dissatisfaction_reason:
+                reasons[sh.dissatisfaction_reason] += 1
+
+    data = {
+        'total_analyses': total,
+         key=lambda x: x[1], reverse=True)[:10],
+        'satisfaction': {'yes': satisfied_yes, 'no': satisfied_no},
+        'reasons': sorted([[k, v] for k, v in reasons.items()], key=lambda x: x[1], reverse=True),
+        'totals_overview': [
+            ['Usuarios', total_users],
+            ['Analisis', total],
+            ['Satisfechos', satisfied_yes],
+            ['No satisfechos', satisfied_no],
+        ],
+    }
+    return JsonResponse(data)
+
+@login_required
+@require_http_methods(["POST"])
+def feedback_view(request, search_history_id):
+    try:
+        sh = SearchHistory.objects.get(id=search_history_id, user=request.user)
+    except SearchHistory.DoesNotExist:
+        return JsonResponse({'success': False, 'message': 'Analisis no encontrado.'}, status=404)
+
+    try:
+        payload = json.loads(request.body.decode('utf-8')) if request.body else {}
+    except json.JSONDecodeError:
+        payload = {}
+
+    if 'satisfied' not in payload or not isinstance(payload['satisfied'], bool):
+        return JsonResponse({'success': False, 'message': 'Parametro "satisfied" requerido (true/false).'}, status=400)
+
+    sh.satisfied = payload['satisfied']
+    if payload['satisfied'] is False:
+        # guardar motivo y comentario opcional
+        reason = payload.get('reason')
+        other = payload.get('other_text')
+        allowed = {'no_data','incorrect','slow','ui','other'}
+        if reason and reason in allowed:
+            sh.dissatisfaction_reason = reason
+            if reason == 'other' and other:
+                sh.dissatisfaction_other = other[:1000]
+            else:
+                sh.dissatisfaction_other = None
+        else:
+            sh.dissatisfaction_reason = None
+            sh.dissatisfaction_other = None
+        sh.save(update_fields=['satisfied','dissatisfaction_reason','dissatisfaction_other'])
+    else:
+        # satisfecho: limpiar motivos previos
+        sh.dissatisfaction_reason = None
+        sh.dissatisfaction_other = None
+        sh.save(update_fields=['satisfied','dissatisfaction_reason','dissatisfaction_other'])
+    return JsonResponse({'success': True})
+
+

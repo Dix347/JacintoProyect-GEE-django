@@ -1,0 +1,125 @@
+{% extends 'base.html' %}
+
+{% block title %}Dashboard Admin{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+  <h2 class="text-center my-3">Panel Administrativo</h2>
+
+  {% if latest_aoi %}
+    <p class="text-center text-muted">Último AOI analizado: <strong>{{ latest_aoi }}</strong></p>
+  {% endif %}
+
+  <!-- KPIs -->
+  <div class="row g-3 mb-3">
+    <div class="col-md-3">
+      <div class="card shadow-sm">
+        <div class="card-body text-center">
+          <div class="h6 text-muted">Análisis Totales</div>
+          <div id="kpi-total" class="display-6">-</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-3">
+      <div class="card shadow-sm">
+        <div class="card-body text-center">
+          <div class="h6 text-muted">Satisfechos</div>
+          <div id="kpi-yes" class="display-6 text-success">-</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-3">
+      <div class="card shadow-sm">
+        <div class="card-body text-center">
+          <div class="h6 text-muted">No satisfechos</div>
+          <div id="kpi-no" class="display-6 text-danger">-</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-3">
+    <div class="col-lg-6 col-md-12">
+      <div class="card shadow-sm">
+        <div class="card-header bg-primary text-white">Análisis por Mes</div>
+        <div class="card-body"><div id="chart-months"></div></div>
+      </div>
+    </div>
+    <div class="col-lg-6 col-md-12">
+      <div class="card shadow-sm">
+        <div class="card-header bg-success text-white">Top AOIs</div>
+        <div class="card-body"><div id="chart-years"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-3 mt-3">
+    <div class="col-lg-6 col-md-12">
+      <div class="card shadow-sm">
+        <div class="card-header bg-info text-white">Satisfacción</div>
+        <div class="card-body"><div id="chart-satisfaction"></div></div>
+      </div>
+    </div>
+    <div class="col-lg-6 col-md-12">
+      <div class="card shadow-sm">
+        <div class="card-header bg-warning text-white">Motivos de No Satisfacción</div>
+        <div class="card-body"><div id="chart-reasons"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-3 mt-3">
+    <div class="col-12">
+      <div class="card shadow-sm">
+        <div class="card-header bg-secondary text-white">Resumen</div>
+        <div class="card-body"><div id="chart-overview"></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+<script>
+  document.addEventListener('DOMContentLoaded', async () => {
+    try {
+      const res = await fetch('{% url "admin_dashboard_summary" %}');
+      const data = await res.json();
+      // KPIs
+      document.getElementById('kpi-total').textContent = data.total_analyses ?? 0;
+      document.getElementById('kpi-yes').textContent = data.satisfaction?.yes ?? 0;
+      document.getElementById('kpi-no').textContent = data.satisfaction?.no ?? 0;
+
+      // Months bar
+      const months = (data.by_month || []).map(x => x[0]);
+      const counts = (data.by_month || []).map(x => x[1]);
+      Plotly.newPlot('chart-months', [{x: months, y: counts, type: 'bar', marker:{color:'#0d6efd'}}], {margin:{t:10}, xaxis:{title:'Mes'}, yaxis:{title:'Análisis'}});
+
+      // Top AOIs bar
+      const aoiNames = (data.top_aois || []).map(x => x[0]);
+      const aoiCounts = (data.top_aois || []).map(x => x[1]);
+      Plotly.newPlot('chart-aois', [{x: aoiCounts, y: aoiNames, type: 'bar', orientation:'h', marker:{color:'#198754'}}], {margin:{l:120,t:10}, xaxis:{title:'Cantidad'}});
+
+      // Satisfaction pie
+      const yes = data.satisfaction?.yes ?? 0;
+      const no = data.satisfaction?.no ?? 0;
+      Plotly.newPlot('chart-satisfaction', [{labels:['Satisfechos','No satisfechos'], values:[yes,no], type:'pie'}], {margin:{t:10}});
+
+      // Reasons pie (solo si hay no)
+      if ((data.reasons||[]).length){
+        const labels = data.reasons.map(x=>x[0]).map(k=>({no_data:'Sin datos', incorrect:'Incorrecto', slow:'Lento', ui:'Interfaz', other:'Otro'})[k]||k);
+        const values = data.reasons.map(x=>x[1]);
+        Plotly.newPlot('chart-reasons', [{labels, values, type:'pie'}], {margin:{t:10}});
+      } else {
+        const el = document.getElementById('chart-reasons'); if (el) el.innerHTML = '<div class="text-muted">Sin datos de motivos.</div>';
+      }
+
+      // Overview grouped bar
+      const ov = data.totals_overview || [];
+      Plotly.newPlot('chart-overview', [{x: ov.map(x=>x[0]), y: ov.map(x=>x[1]), type:'bar', marker:{color:'#6c757d'}}], {margin:{t:10}, yaxis:{title:'Cantidad'}});
+    } catch (e) {
+      console.error(e);
+    }
+  });
+</script>
+{% endblock %}
+

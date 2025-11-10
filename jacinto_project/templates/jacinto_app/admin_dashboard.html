@@ -1,0 +1,152 @@
+﻿{% extends 'base.html' %}
+
+{% block title %}Dashboard Admin{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+  <h2 class="text-center my-3">Panel Administrativo</h2>
+
+  {% if latest_aoi %}
+    <p class="text-center text-muted">&Uacute;ltimo AOI analizado: <strong>{{ latest_aoi }}</strong></p>
+  {% endif %}
+
+  <!-- Filtros -->
+  <div class="row mb-3">
+    <div class="col-12 d-flex align-items-center gap-2">
+      <label class="form-label m-0">Per&iacute;odo:</label>
+      <select id="periodSelect" class="form-select form-select-sm" style="max-width:180px;">
+        <option value="">Todo</option>
+        <option value="6">&Uacute;ltimos 6 meses</option>
+        <option value="12">&Uacute;ltimos 12 meses</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- KPIs -->
+  <div class="row g-3 mb-3">
+    <div class="col-md-3">
+      <div class="card shadow-sm">
+        <div class="card-body text-center">
+          <div class="h6 text-muted">An&aacute;lisis Totales</div>
+          <div id="kpi-total" class="display-6">-</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-3">
+      <div class="card shadow-sm">
+        <div class="card-body text-center">
+          <div class="h6 text-muted">Satisfechos</div>
+          <div id="kpi-yes" class="display-6 text-success">-</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-3">
+      <div class="card shadow-sm">
+        <div class="card-body text-center">
+          <div class="h6 text-muted">No satisfechos</div>
+          <div id="kpi-no" class="display-6 text-danger">-</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-3">
+    <div class="col-lg-6 col-md-12">
+      <div class="card shadow-sm">
+        <div class="card-header bg-primary text-white">Meses m&aacute;s analizados</div>
+        <div class="card-body"><div id="chart-months"></div></div>
+      </div>
+    </div>
+    <div class="col-lg-6 col-md-12">
+      <div class="card shadow-sm">
+        <div class="card-header bg-primary text-white">A&ntilde;os m&aacute;s analizados</div>
+        <div class="card-body"><div id="chart-years"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-3 mt-3">
+    <div class="col-lg-6 col-md-12">
+      <div class="card shadow-sm">
+        <div class="card-header bg-info text-white">Satisfacci&oacute;n</div>
+        <div class="card-body"><div id="chart-satisfaction"></div></div>
+      </div>
+    </div>
+    <div class="col-lg-6 col-md-12">
+      <div class="card shadow-sm">
+        <div class="card-header bg-warning text-white">Motivos de No Satisfacci&oacute;n</div>
+        <div class="card-body"><div id="chart-reasons"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Top AOIs -->
+  <div class="row g-3 mt-3">
+    <div class="col-lg-6 col-md-12">
+      <div class="card shadow-sm">
+        <div class="card-header bg-success text-white">Top AOIs</div>
+        <div class="card-body"><div id="chart-aois"></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+<script>
+  document.addEventListener('DOMContentLoaded', async () => {
+    try {
+      const sel = document.getElementById('periodSelect');
+      const urlPeriod = new URLSearchParams(location.search).get('period') || '';
+      if (sel) sel.value = urlPeriod;
+      const summaryUrl = new URL('{% url "admin_dashboard_summary" %}', window.location.origin);
+      if (urlPeriod) summaryUrl.searchParams.set('period', urlPeriod);
+      const res = await fetch(summaryUrl);
+      const data = await res.json();
+      // KPIs
+      document.getElementById('kpi-total').textContent = data.total_analyses ?? 0;
+      document.getElementById('kpi-yes').textContent = data.satisfaction?.yes ?? 0;
+      document.getElementById('kpi-no').textContent = data.satisfaction?.no ?? 0;
+
+      // Meses (porcentaje + etiquetas)
+      const months = (data.months_popularity_pct || []).map(x => x[0]);
+      const mpct = (data.months_popularity_pct || []).map(x => x[1]);
+      Plotly.newPlot('chart-months', [{x: mpct, y: months, type: 'bar', orientation: 'h', marker:{color:'#0d6efd'}, text: mpct.map(v=>v+'%'), textposition:'outside'}], {margin:{l:120,t:10,r:30}, xaxis:{title:'Porcentaje'}, bargap:0.3});
+
+      // Años (porcentaje + etiquetas)
+      const years = (data.years_popularity_pct || []).map(x => x[0]);
+      const ypct = (data.years_popularity_pct || []).map(x => x[1]);
+      Plotly.newPlot('chart-years', [{x: ypct, y: years, type: 'bar', orientation: 'h', marker:{color:'#0d6efd'}, text: ypct.map(v=>v+'%'), textposition:'outside'}], {margin:{l:80,t:10,r:30}, xaxis:{title:'Porcentaje'}, bargap:0.3});
+
+      // Top AOIs
+      const aoiNames = (data.top_aois || []).map(x => x[0]);
+      const aoiCounts = (data.top_aois || []).map(x => x[1]);
+      Plotly.newPlot('chart-aois', [{x: aoiCounts, y: aoiNames, type: 'bar', orientation:'h', marker:{color:'#198754'}}], {margin:{l:160,t:10}, xaxis:{title:'Cantidad'}});
+
+      // Satisfacción
+      const yes = data.satisfaction?.yes ?? 0;
+      const no = data.satisfaction?.no ?? 0;
+      Plotly.newPlot('chart-satisfaction', [{labels:['Satisfechos','No satisfechos'], values:[yes,no], type:'pie'}], {margin:{t:10}});
+
+      // Motivos no satisfacción
+      if ((data.reasons||[]).length){
+        const labels = data.reasons.map(x=>x[0]).map(k=>({no_data:'Sin datos', incorrect:'Incorrecto', slow:'Lento', ui:'Interfaz', other:'Otro'})[k]||k);
+        const values = data.reasons.map(x=>x[1]);
+        Plotly.newPlot('chart-reasons', [{labels, values, type:'pie'}], {margin:{t:10}});
+      } else {
+        const el = document.getElementById('chart-reasons'); if (el) el.innerHTML = '<div class="text-muted">Sin datos de motivos.</div>';
+      }
+
+      // Cambiar período recargando con query param
+      sel && sel.addEventListener('change', () => {
+        const sp = new URLSearchParams(location.search);
+        if (sel.value) sp.set('period', sel.value); else sp.delete('period');
+        const newUrl = location.pathname + (sp.toString() ? ('?' + sp.toString()) : '');
+        location.assign(newUrl);
+      });
+    } catch (e) {
+      console.error(e);
+    }
+  });
+</script>
+{% endblock %}
+

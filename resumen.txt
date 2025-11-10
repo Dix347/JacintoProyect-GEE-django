@@ -1,0 +1,112 @@
+1. Arquitectura General
+El proyecto sigue el patrón de diseño Modelo-Vista-Plantilla (MVT) de Django, complementado con una capa de interacción con GEE:
+
+Modelos (Models): Definen la estructura de los datos que se almacenan en la base de datos (SQLite en este caso).
+Vistas (Views): Contienen la lógica de negocio, procesan las solicitudes HTTP, interactúan con GEE y los modelos, y preparan los datos para las plantillas.
+URLs: Mapean las rutas de la web a las vistas correspondientes.
+Plantillas (Templates): Archivos HTML que definen la interfaz de usuario y muestran los resultados.
+gee_functions.py (Inferido): Un módulo crucial que encapsula la lógica de interacción directa con la API de Google Earth Engine.
+2. Componentes Clave y su Interacción
+a. Configuración del Proyecto (jacinto_project/jacinto_project/settings.py)
+Aplicaciones: Las aplicaciones jacinto_app (la lógica principal) y accounts (para la gestión de usuarios) están registradas.
+Base de Datos: Utiliza SQLite (db.sqlite3) para el almacenamiento de datos.
+Plantillas: Configurado para buscar plantillas en el directorio templates/ a nivel de proyecto y dentro de cada aplicación.
+b. Enrutamiento Global (jacinto_project/jacinto_project/urls.py)
+Define las rutas principales de la aplicación:
+
+/admin/: Acceso al panel de administración de Django.
+/accounts/: Incluye las URLs de la aplicación accounts (para registro, inicio de sesión, etc.).
+/jacinto/: Incluye las URLs específicas de la aplicación jacinto_app, donde reside la funcionalidad principal.
+/: La página de inicio, que renderiza la plantilla home.html.
+c. Modelos de Datos (jacinto_project/jacinto_app/models.py)
+Define las estructuras de datos para la aplicación:
+
+AOI: Representa un Área de Interés geográfica. Almacena el nombre del AOI, la ruta a su archivo geoespacial (GeoJSON, KML, SHP) y si es un AOI predeterminado.
+SearchHistory: Registra cada análisis realizado por un usuario. Guarda el usuario, el AOI utilizado, el rango de fechas del análisis, la fecha de la búsqueda y un campo JSONField para almacenar un resumen de los resultados de GEE.
+MonthlyData: Podría usarse para almacenar datos agregados mensualmente para un AOI específico, como el NDVI medio, temperatura, etc., para un acceso más rápido o para alimentar modelos de predicción.
+d. Enrutamiento de la Aplicación (jacinto_project/jacinto_app/urls.py)
+Define las rutas específicas dentro de la aplicación jacinto_app:
+
+/jacinto/analisis/: Mapea a la vista analysis_view.
+/jacinto/predicciones/: Mapea a la vista predictions_view.
+/jacinto/historial/: Mapea a la vista history_view.
+/jacinto/download_pdf/: Mapea a la vista download_pdf_view.
+e. Lógica de Negocio y GEE (jacinto_project/jacinto_app/views.py)
+Este archivo contiene las vistas que manejan las solicitudes de los usuarios y orquestan la interacción con GEE:
+
+analysis_view():
+Requiere que el usuario esté autenticado.
+Procesa formularios para que el usuario seleccione un rango de fechas y un AOI (actualmente usa un AOI por defecto, zaiman.json).
+Llama a la función run_gee_analysis (importada de gee_functions.py) para ejecutar el análisis en Google Earth Engine.
+Guarda los resultados del análisis en el modelo SearchHistory.
+Renderiza la plantilla analysis_results.html para mostrar los mapas, gráficos y datos obtenidos.
+predictions_view():
+Requiere autenticación.
+Utiliza el AOI por defecto.
+Llama a run_future_predictions (de gee_functions.py) para obtener y mostrar predicciones.
+Renderiza la plantilla predictions.html.
+history_view():
+Requiere autenticación.
+Obtiene el historial de análisis del usuario llamando a get_user_history (de gee_functions.py) y lo enriquece con información del AOI desde la base de datos de Django.
+Renderiza la plantilla history.html para mostrar el historial.
+download_pdf_view():
+Requiere autenticación.
+Recupera el último análisis del usuario desde SearchHistory.
+Utiliza la librería reportlab para generar un documento PDF con los resultados del análisis, incluyendo gráficos (codificados en base64) y datos tabulares.
+Devuelve el PDF como una respuesta HTTP para su descarga.
+f. Funciones de Google Earth Engine (jacinto_app/gee_functions.py - Inferido)
+Este módulo (no leído directamente, pero inferido por los imports) es el puente con GEE. Contendría funciones como:
+
+run_gee_analysis:
+Inicializa la API de GEE.
+Carga el Área de Interés (AOI).
+Filtra y procesa colecciones de imágenes satelitales (ej., Sentinel, Landsat) y datos climáticos para el AOI y el rango de fechas.
+Calcula índices biofísicos (ej., NDVI para el jacinto de agua).
+Genera mapas interactivos (posiblemente usando folium) y gráficos.
+Agrega datos mensuales y estacionales.
+Devuelve los resultados procesados a las vistas de Django.
+run_future_predictions: Implementa la lógica para realizar predicciones futuras basadas en los datos de GEE.
+get_user_history: Recupera datos históricos de GEE o de la base de datos de Django.
+3. Flujo de Trabajo Típico
+Acceso: Un usuario se autentica en la aplicación Django a través de la aplicación accounts.
+Solicitud de Análisis: El usuario navega a la sección de análisis, donde especifica un rango de fechas y, potencialmente, un Área de Interés (AOI).
+Procesamiento GEE: La vista de Django correspondiente (analysis_view) invoca una función en gee_functions.py. Esta función se conecta a Google Earth Engine, procesa los datos satelitales y climáticos para el AOI y el período, y calcula los indicadores relevantes (ej., NDVI, temperatura, precipitación).
+Almacenamiento: Los resultados clave del análisis se guardan en el modelo SearchHistory en la base de datos de Django.
+Visualización: La vista de Django renderiza una plantilla HTML que muestra los mapas interactivos, gráficos y datos tabulares generados por GEE.
+Predicciones: El usuario puede solicitar predicciones futuras, lo que activa una función similar en gee_functions.py para procesar y mostrar los resultados.
+Historial y Reportes: El usuario puede consultar su historial de análisis o descargar un reporte en formato PDF de su último análisis, generado dinámicamente con los datos almacenados y la librería reportlab.
+
+En resumen, gee_jacinto_optimizado es una plataforma web que permite a los usuarios realizar análisis geoespaciales complejos utilizando la potencia de Google Earth Engine, gestionando la interacción, el almacenamiento de datos y la presentación de resultados a través de una interfaz de usuario construida con Django.
+
+
+ que el NDVI dé resultados negativos no es necesariamente un error. De hecho, es un comportamiento esperado y tiene un significado importante en la teledetección.
+
+Aquí te explico por qué el NDVI puede ser negativo y qué significa:
+
+¿Qué es el NDVI?
+El Índice de Vegetación de Diferencia Normalizada (NDVI) es un indicador gráfico que se utiliza para analizar la vegetación en imágenes satelitales. Se calcula a partir de las bandas del rojo (RED) y el infrarrojo cercano (NIR) del espectro electromagnético:
+
+NDVI = (NIR - RED) / (NIR + RED)
+
+El valor del NDVI siempre oscila entre -1 y +1.
+
+Interpretación de los Valores del NDVI
+Valores Cercanos a +1 (ej., 0.6 a 0.9): Indican una vegetación densa y saludable, con alta actividad fotosintética. Esto se debe a que la vegetación absorbe mucha luz roja y refleja mucha luz infrarroja cercana.
+Valores Cercanos a 0 (ej., -0.1 a 0.2): Representan áreas con poca o ninguna vegetación, como suelos desnudos, rocas o áreas urbanas. La reflectancia en las bandas roja e infrarroja cercana es similar.
+Valores Negativos (ej., -0.1 a -0.5): Indican superficies sin vegetación, como cuerpos de agua (ríos, lagos, océanos), nieve, nubes o áreas quemadas. En estos casos, la reflectancia en la banda roja es mayor que en la infrarroja cercana, lo que resulta en un valor negativo.
+¿Por qué el NDVI puede ser negativo en tu caso?
+Dado que el proyecto se llama gee_jacinto_optimizado y mencionas "jacinto de agua", es muy probable que tu Área de Interés (AOI) incluya cuerpos de agua donde crece el jacinto.
+
+Agua: El agua absorbe casi toda la luz infrarroja cercana y refleja algo de luz roja, lo que resulta en valores de NDVI negativos.
+Suelo desnudo o áreas con muy poca vegetación: En ciertas épocas del año o en áreas degradadas, el suelo puede estar expuesto, lo que también puede llevar a valores de NDVI cercanos a cero o ligeramente negativos.
+Nubes o sombras: Aunque se intenta enmascarar las nubes, algunas pueden persistir o sus sombras pueden afectar los valores, llevando a lecturas anómalas, incluyendo negativos.
+¿Es un error?
+No, no es un error en el cálculo del NDVI si tu AOI incluye cuerpos de agua o áreas sin vegetación. Es una característica inherente del índice y proporciona información valiosa sobre el tipo de superficie.
+
+Sin embargo, podría ser un "error" si:
+
+Tu AOI debería ser exclusivamente vegetación densa: Si tu AOI está diseñado para ser solo áreas de vegetación saludable y estás obteniendo negativos consistentemente, podría indicar que el AOI no está bien definido o que hay problemas con el enmascaramiento de nubes/agua.
+Los valores negativos son extremadamente bajos y anómalos: Si obtienes valores muy cercanos a -1 en áreas que no son agua o nieve, podría haber un problema con la calidad de la imagen satelital o el preprocesamiento.
+Para el contexto de "jacinto de agua":
+
+Si el jacinto de agua está en un cuerpo de agua, es natural que el NDVI de la superficie del agua subyacente sea negativo. El NDVI del jacinto en sí (la vegetación flotante) debería ser positivo, pero si el píxel es una mezcla de agua y jacinto, o si el jacinto no es muy denso, el valor promedio del píxel podría ser bajo o incluso ligeramente negativo.

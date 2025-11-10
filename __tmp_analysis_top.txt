@@ -1,0 +1,91 @@
+{% extends 'base.html' %}
+
+{% block title %}Análisis de Jacinto de Agua{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="card shadow-lg border-0 rounded-4">
+        <div class="card-header bg-primary text-white text-center rounded-top-4">
+            <h2 class="mb-0">
+                <i class="bi bi-bar-chart-line-fill me-2"></i>
+                Análisis de Jacinto de Agua
+            </h2>
+        </div>
+        <div class="card-body p-4">
+            <form method="post" enctype="multipart/form-data" class="needs-validation" novalidate>
+                {% csrf_token %}
+
+                <!-- Fila de inicio -->
+                <div class="row mb-4">
+                    <div class="col-md-6">
+                        <label for="{{ form.start_year.id_for_label }}" class="form-label fw-bold">Año de Inicio:</label>
+                        {{ form.start_year }}
+                    </div>
+                    <div class="col-md-6">
+                        <label for="{{ form.start_month.id_for_label }}" class="form-label fw-bold">Mes de Inicio:</label>
+                        <select name="{{ form.start_month.name }}" id="{{ form.start_month.id_for_label }}" class="form-select">
+                            {% for i, month_name in months %}
+                                <option value="{{ i }}" {% if i == form.start_month.initial %}selected{% endif %}>{{ month_name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Fila de fin -->
+                <div class="row mb-4">
+                    <div class="col-md-6">
+                        <label for="{{ form.end_year.id_for_label }}" class="form-label fw-bold">Año de Fin:</label>
+                        {{ form.end_year }}
+                    </div>
+                    <div class="col-md-6">
+                        <label for="{{ form.end_month.id_for_label }}" class="form-label fw-bold">Mes de Fin:</label>
+                        <select name="{{ form.end_month.name }}" id="{{ form.end_month.id_for_label }}" class="form-select">
+                            {% for i, month_name in months %}
+                                <option value="{{ i }}" {% if i == form.end_month.initial %}selected{% endif %}>{{ month_name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+
+
+                <!-- Subir archivo AOI -->
+                <div class="mb-4">
+                    <label for="{{ aoi_form.aoi_file.id_for_label }}" class="form-label fw-bold">
+                        <i class="bi bi-upload me-2"></i> Subir archivo AOI (opcional):
+                    </label>
+                    {{ aoi_form.aoi_file }}
+                    <div class="form-text text-muted">Si no se sube un archivo, se usará el AOI por defecto.</div>
+                </div>
+
+                <!-- Errores -->
+                {% if form.errors %}
+                    <div class="alert alert-danger">
+                        {% for field in form %}
+                            {% if field.errors %}
+                                {% for error in field.errors %}
+                                    <p class="mb-0"><i class="bi bi-exclamation-triangle-fill me-1"></i> {{ error }}</p>
+                                {% endfor %}
+                            {% endif %}
+                        {% endfor %}
+                        {% if form.non_field_errors %}
+                            {% for error in form.non_field_errors %}
+                                <p class="mb-0"><i class="bi bi-exclamation-circle-fill me-1"></i> {{ error }}</p>
+                            {% endfor %}
+                        {% endif %}
+                    </div>
+                {% endif %}
+
+                <!-- Botón -->
+                <div class="d-grid">
+                    <button type="submit" class="btn btn-primary btn-lg shadow">
+                        <i class="bi bi-play-fill me-2"></i> Ejecutar Análisis
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Bootstrap Icons -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css">
+{% endblock %}

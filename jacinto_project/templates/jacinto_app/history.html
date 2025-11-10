@@ -1,0 +1,169 @@
+{% extends 'base.html' %}
+
+{% block title %}Historial de Búsqueda{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="card shadow-lg border-0 rounded-4">
+        <div class="card-header bg-info text-white text-center rounded-top-4">
+            <h2 class="mb-0">
+                <i class="bi bi-clock-history me-2"></i>
+                Historial de Búsqueda de {{ user.username }}
+            </h2>
+        </div>
+
+        <div class="card-body p-4">
+            {% if history_data %}
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle shadow-sm rounded">
+                        <thead class="table-primary text-center">
+                            <tr>
+                                <th><i class="bi bi-geo-alt-fill me-1"></i> AOI</th>
+                                <th><i class="bi bi-calendar-range me-1"></i> Período de Análisis</th>
+                                <th><i class="bi bi-calendar-date me-1"></i> Fecha de Búsqueda</th>
+                                <th><i class="bi bi-file-earmark-text me-1"></i> Resumen</th>
+                                <th><i class="bi bi-gear-fill me-1"></i> Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for item in history_data %}
+                                <tr id="analysis-{{ item.id }}">
+                                    <td>{{ item.aoi_name }}</td>
+                                    <td class="text-center">{{ item.start_date }} <br> <i class="bi bi-arrow-right"></i> <br> {{ item.end_date }}</td>
+                                    <td class="text-center">{{ item.search_date }}</td>
+                                    <td>
+                                        {% if item.results_summary.year_month %}
+                                            <span class="badge bg-primary mb-1">Mes: {{ item.results_summary.year_month }}</span><br>
+                                            <strong>NDVI:</strong> {{ item.results_summary.ndvi_mean|floatformat:3 }}<br>
+                                            <strong>Temp:</strong> {{ item.results_summary.temp_mean_c|floatformat:2 }} °C<br>
+                                            <strong>Precip:</strong> {{ item.results_summary.precip_total_mm|floatformat:2 }} mm<br>
+                                            <strong>Punto Rocío:</strong> {{ item.results_summary.dewpoint_mean_c|floatformat:2 }} °C<br>
+                                            <strong>Temporada:</strong> {{ item.results_summary.season }}
+                                        {% elif item.results_summary.conclusions_preview %}
+                                            <em class="text-muted">
+                                                <i class="bi bi-lightbulb-fill me-1 text-warning"></i>
+                                                Conclusión: {{ item.results_summary.conclusions_preview }}
+                                            </em>
+                                        {% else %}
+                                            <span class="text-muted">No disponible</span>
+                                        {% endif %}
+                                    </td>
+                                    <td class="text-center">
+                                        <button class="btn btn-danger btn-sm delete-analysis-btn" data-analysis-id="{{ item.id }}">
+                                            <i class="bi bi-trash-fill"></i> Eliminar
+                                        </button>
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <div class="alert alert-warning d-flex align-items-center" role="alert">
+                    <i class="bi bi-exclamation-circle-fill me-2"></i>
+                    <div>No tienes historial de búsquedas aún.</div>
+                </div>
+            {% endif %}
+
+            <!-- Botones de acción -->
+            <div class="d-flex justify-content-between mt-4">
+                <button id="clearHistoryBtn" class="btn btn-danger btn-lg shadow">
+                    <i class="bi bi-trash me-2"></i> Limpiar todo el historial
+                </button>
+                <a href="{% url 'home' %}" class="btn btn-secondary btn-lg shadow">
+                    <i class="bi bi-house-door-fill me-2"></i> Volver al Inicio
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% comment %}
+    El JavaScript para el modo oscuro se mantiene en base.html.
+    El JavaScript para la eliminación de historial se mueve aquí.
+{% endcomment %}
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const clearHistoryBtn = document.getElementById('clearHistoryBtn');
+        const deleteAnalysisBtns = document.querySelectorAll('.delete-analysis-btn');
+
+        // Función para obtener el token CSRF
+        function getCookie(name) {
+            let cookieValue = null;
+            if (document.cookie && document.cookie !== '') {
+                const cookies = document.cookie.split(';');
+                for (let i = 0; i < cookies.length; i++) {
+                    const cookie = cookies[i].trim();
+                    if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                        cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                        break;
+                    }
+                }
+            }
+            return cookieValue;
+        }
+        const csrftoken = getCookie('csrftoken');
+
+        // Limpiar todo el historial
+        if (clearHistoryBtn) {
+            clearHistoryBtn.addEventListener('click', function(e) {
+                e.preventDefault();
+                if (confirm('¿Estás seguro de que quieres limpiar todo el historial de análisis? Esta acción no se puede deshacer.')) {
+                    fetch('{% url "clear_history" %}', {
+                        method: 'POST',
+                        headers: {
+                            'X-CSRFToken': csrftoken,
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify({})
+                    })
+                    .then(response => response.json())
+                    .then(data => {
+                        if (data.success) {
+                            alert(data.message);
+                            window.location.reload();
+                        } else {
+                            alert('Error: ' + data.message);
+                        }
+                    })
+                    .catch(error => {
+                        console.error('Error:', error);
+                        alert('Ocurrió un error al limpiar el historial.');
+                    });
+                }
+            });
+        }
+
+        // Eliminar análisis individual
+        deleteAnalysisBtns.forEach(button => {
+            button.addEventListener('click', function(e) {
+                e.preventDefault();
+                const analysisId = this.dataset.analysisId;
+                if (confirm('¿Estás seguro de que quieres eliminar este análisis del historial? Esta acción no se puede deshacer.')) {
+                    fetch("{% url 'delete_analysis' analysis_id=0 %}".replace('0', analysisId), {
+                        method: 'POST',
+                        headers: {
+                            'X-CSRFToken': csrftoken,
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify({})
+                    })
+                    .then(response => response.json())
+                    .then(data => {
+                        if (data.success) {
+                            alert(data.message);
+                            document.getElementById(`analysis-${analysisId}`).remove(); // Eliminar la fila de la tabla
+                        } else {
+                            alert('Error: ' + data.message);
+                        }
+                    })
+                    .catch(error => {
+                        console.error('Error:', error);
+                        alert('Ocurrió un error al eliminar el análisis.');
+                    });
+                }
+            });
+        });
+    });
+</script>
+{% endblock %}

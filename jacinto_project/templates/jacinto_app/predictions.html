@@ -1,0 +1,63 @@
+{% extends 'base.html' %}
+
+{% block title %}Predicciones Futuras{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="card shadow-lg border-0 rounded-4">
+        <div class="card-header bg-success text-white text-center rounded-top-4">
+            <h2 class="mb-0">
+                <i class="bi bi-graph-up-arrow me-2"></i>
+                Predicciones Futuras del Jacinto de Agua
+            </h2>
+        </div>
+
+        <div class="card-body p-4">
+
+            <!-- Gráfico de predicción -->
+            {% if prediction_graph %}
+                <div class="text-center mb-4">
+                    <h4 class="fw-bold mb-3">
+                        <i class="bi bi-bar-chart-line me-2"></i> Gráfico de Predicción
+                    </h4>
+                    <img src="data:image/png;base64,{{ prediction_graph }}" 
+                         class="img-fluid rounded shadow-sm border" 
+                         alt="Predicción NDVI Futuro">
+                </div>
+            {% else %}
+                <div class="alert alert-warning d-flex align-items-center" role="alert">
+                    <i class="bi bi-exclamation-triangle-fill me-2"></i>
+                    <div>No hay datos suficientes para generar predicciones futuras o ha ocurrido un error.</div>
+                </div>
+            {% endif %}
+
+            <!-- Conclusiones -->
+            {% if conclusions %}
+                <div class="mt-4">
+                    <h4 class="fw-bold mb-3">
+                        <i class="bi bi-journal-text me-2"></i> Conclusiones de la Predicción
+                    </h4>
+                    <ul class="list-group list-group-flush">
+                        {% for conclusion in conclusions %}
+                            <li class="list-group-item">
+                                <i class="bi bi-check-circle-fill text-success me-2"></i> {{ conclusion }}
+                            </li>
+                        {% endfor %}
+                    </ul>
+                </div>
+            {% endif %}
+
+            <!-- Botón de regreso -->
+            <div class="d-grid mt-4">
+                <a href="{% url 'home' %}" class="btn btn-secondary btn-lg shadow">
+                    <i class="bi bi-house-door-fill me-2"></i> Volver al Inicio
+                </a>
+            </div>
+
+        </div>
+    </div>
+</div>
+
+<!-- Bootstrap Icons -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css">
+{% endblock %}

@@ -1,0 +1,280 @@
+{% extends 'base.html' %}
+
+{% block title %}Resultados del Análisis{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <h2 class="text-center my-4">Resultados del Análisis de Jacinto de Agua </h2>
+
+    <div class="row">
+        <!-- Columna para el Mapa y Conclusiones -->
+        <div class="col-lg-6 col-md-12 mb-4">
+            {% if map_html %}
+                <div class="card shadow-sm mb-4">
+                    <div class="card-header bg-primary text-white">
+                        <h4 class="mb-0">Mapa del Área de Interés (AOI)</h4>
+                    </div>
+                    <div class="card-body">
+                        <div class="map-container" style="height: 125px; width: 40%; margin: auto;">
+                            {{ map_html|safe }}
+                        </div>
+                    </div>
+                </div>
+            {% endif %}
+
+            {% if conclusions %}
+                <div class="d-grid gap-2 mb-4">
+                    <button type="button" class="btn btn-secondary btn-lg text-white shadow" data-bs-toggle="modal" data-bs-target="#infoModal">
+                        <i class="bi bi-info-circle-fill me-2"></i> Información General
+                    </button>
+                    <button type="button" class="btn btn-info btn-lg text-white shadow" data-bs-toggle="modal" data-bs-target="#conclusionsModal">
+                        <i class="bi bi-lightbulb-fill me-2"></i> Ver Conclusiones Clave
+                    </button>
+                </div>
+            {% endif %}
+        </div>
+
+        <!-- Columna para Gráficos Principales -->
+        <div class="col-lg-6 col-md-12 mb-4">
+            <div class="card shadow-sm mb-4">
+                <div class="card-header bg-success text-white">
+                    <h4 class="mb-0">Gráficos de Análisis</h4>
+                </div>
+                <div class="card-body">
+                    {% if graphs.ndvi_evolution %}
+                        <h5 class="card-title">Evolución del NDVI promedio</h5>
+                        <a href="#" data-bs-toggle="modal" data-bs-target="#imageModal" data-bs-src="data:image/png;base64,{{ graphs.ndvi_evolution }}">
+                            <img src="data:image/png;base64,{{ graphs.ndvi_evolution }}" class="img-fluid mb-3 clickable-graph" alt="Evolución NDVI">
+                        </a>
+                    {% endif %}
+                    {% if graphs.ndvi_temp_change %}
+                        <h5 class="card-title">Cambio de NDVI vs Temperatura media</h5>
+                        <a href="#" data-bs-toggle="modal" data-bs-target="#imageModal" data-bs-src="data:image/png;base64,{{ graphs.ndvi_temp_change }}">
+                            <img src="data:image/png;base64,{{ graphs.ndvi_temp_change }}" class="img-fluid mb-3 clickable-graph" alt="Cambio NDVI vs Temperatura">
+                        </a>
+                    {% endif %}
+                    {% if graphs.ndvi_precip_change %}
+                        <h5 class="card-title">Cambio de NDVI vs Precipitación mensual</h5>
+                        <a href="#" data-bs-toggle="modal" data-bs-target="#imageModal" data-bs-src="data:image/png;base64,{{ graphs.ndvi_precip_change }}">
+                            <img src="data:image/png;base64,{{ graphs.ndvi_precip_change }}" class="img-fluid mb-3 clickable-graph" alt="Cambio NDVI vs Precipitación">
+                        </a>
+                    {% endif %}
+                    {% if prediction_graph %}
+                        <h5 class="card-title">Predicción de NDVI</h5>
+                        <a href="#" data-bs-toggle="modal" data-bs-target="#imageModal" data-bs-src="data:image/png;base64,{{ prediction_graph }}">
+                            <img src="data:image/png;base64,{{ prediction_graph }}" class="img-fluid mb-3 clickable-graph" alt="Predicción NDVI">
+                        </a>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- Enlace a la página de Datos Detallados -->
+    {% if search_history_id %}
+        <div class="row">
+            <div class="col-12 mb-4">
+                <div class="card shadow-sm">
+                    <div class="card-header bg-secondary text-white">
+                        <h4 class="mb-0">
+                            <a href="{% url 'detailed_data' search_history_id %}" class="btn btn-link text-white text-decoration-none d-flex justify-content-between align-items-center w-100">
+                                Datos Detallados del Análisis
+                                <i class="bi bi-box-arrow-up-right"></i>
+                            </a>
+                        </h4>
+                    </div>
+                </div>
+            </div>
+        </div>
+    {% endif %}
+
+    <div class="row mt-4">
+        <div class="col-12 text-center">
+            <a href="{% url 'analysis' %}?new_analysis=true" class="btn btn-secondary me-2">Realizar Nuevo Análisis</a>
+            <a href="{% url 'download_pdf' %}" class="btn btn-success">Descargar PDF de Resultados</a>
+        </div>
+    </div>
+
+    {% if search_history_id %}
+    <div class="row mt-3">
+      <div class="col-12 text-center">
+        <div class="card shadow-sm d-inline-block">
+          <div class="card-body">
+            <div class="h6 mb-3">¿Estás satisfecho con este análisis?</div>
+            <button id="btnYes" class="btn btn-outline-success me-2">Sí</button>
+            <button id="btnNo" class="btn btn-outline-danger">No</button>
+            <div id="feedbackMsg" class="small text-muted mt-2"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    {% endif %}
+</div>
+
+<!-- Modal para mostrar Conclusiones Clave -->
+<div class="modal fade" id="conclusionsModal" tabindex="-1" aria-labelledby="conclusionsModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header bg-info text-white">
+                <h5 class="modal-title" id="conclusionsModalLabel">Conclusiones Clave</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <ul>
+                    {% for conclusion in conclusions %}
+                        <li>{{ conclusion }}</li>
+                    {% endfor %}
+                </ul>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal para Información General -->
+<div class="modal fade" id="infoModal" tabindex="-1" aria-labelledby="infoModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header bg-secondary text-white">
+                <h5 class="modal-title" id="infoModalLabel">Información General del Análisis</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <h6>¿Qué es el NDVI (Índice de Vegetación de Diferencia Normalizada)?</h6>
+                <p>El NDVI es un indicador gráfico que analiza imágenes de satélite y se utiliza para evaluar si el área observada contiene vegetación viva y en qué cantidad. Se calcula a partir de la reflectancia de la luz en las bandas roja e infrarroja cercana.</p>
+
+                <h6>¿Qué es un AOI (Área de Interés)?</h6>
+                <p>Un AOI es una región geográfica específica que se selecciona para un análisis. En este contexto, define los límites del cuerpo de agua o la zona donde se desea monitorear el crecimiento del jacinto de agua.</p>
+
+                <h6>¿Qué es Google Earth Engine (GEE)?</h6>
+                <p>Google Earth Engine es una plataforma en la nube para analizar grandes volúmenes de imágenes satelitales y datos geoespaciales.</p>
+
+                <h6>¿Qué es el Jacinto de Agua?</h6>
+                <p>El jacinto de agua (Eichhornia crassipes) es una planta acuática flotante conocida por su rápido crecimiento y capacidad de cubrir cuerpos de agua, pudiendo convertirse en invasora.</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal para mostrar imágenes ampliadas -->
+<div class="modal fade" id="imageModal" tabindex="-1" aria-labelledby="imageModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="imageModalLabel">Gráfico Ampliado</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body text-center">
+                <img src="" class="img-fluid" id="modalImage" alt="Gráfico Ampliado">
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        var imageModal = document.getElementById('imageModal');
+        imageModal.addEventListener('show.bs.modal', function (event) {
+            var button = event.relatedTarget;
+            var imageUrl = button.getAttribute('data-bs-src');
+            var modalImage = imageModal.querySelector('#modalImage');
+            modalImage.src = imageUrl;
+        });
+
+        // Feedback de satisfacción
+        const yesBtn = document.getElementById('btnYes');
+        const noBtn = document.getElementById('btnNo');
+        const msg = document.getElementById('feedbackMsg');
+        const historyId = {{ search_history_id|default:'null' }};
+        function sendFeedback(val){
+          if(!historyId) return;
+          fetch(`{% url 'feedback' 0 %}`.replace('0', historyId), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': (document.cookie.match(/csrftoken=([^;]+)/)||[])[1] },
+            body: JSON.stringify({ satisfied: val })
+          }).then(r=>r.json()).then(d=>{
+            if(d.success){
+              msg.textContent = val ? '¡Gracias por tu respuesta!' : 'Gracias por tu respuesta.';
+              yesBtn && (yesBtn.disabled = true);
+              noBtn && (noBtn.disabled = true);
+            } else {
+              msg.textContent = d.message || 'No se pudo registrar la respuesta.';
+            }
+          }).catch(()=>{ msg.textContent = 'Error de red al enviar feedback.'; });
+        }
+        yesBtn && yesBtn.addEventListener('click', ()=>sendFeedback(true));
+        noBtn && noBtn.addEventListener('click', ()=>{
+          // abrir modal de motivos
+          const modal = new bootstrap.Modal(document.getElementById('feedbackModal'));
+          modal.show();
+        });
+
+        // enviar motivo desde modal
+        const sendReasonBtn = document.getElementById('sendReasonBtn');
+        sendReasonBtn && sendReasonBtn.addEventListener('click', ()=>{
+          if(!historyId) return;
+          const reason = document.querySelector('input[name="reasonRadio"]:checked')?.value || null;
+          const other = document.getElementById('reasonOtherText')?.value || null;
+          fetch(`{% url 'feedback' 0 %}`.replace('0', historyId), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': (document.cookie.match(/csrftoken=([^;]+)/)||[])[1] },
+            body: JSON.stringify({ satisfied: false, reason: reason, other_text: other })
+          }).then(r=>r.json()).then(d=>{
+            if(d.success){
+              msg.textContent = 'Gracias por contarnos el motivo.';
+              yesBtn && (yesBtn.disabled = true);
+              noBtn && (noBtn.disabled = true);
+              bootstrap.Modal.getInstance(document.getElementById('feedbackModal')).hide();
+            } else {
+              msg.textContent = d.message || 'No se pudo registrar el motivo.';
+            }
+          }).catch(()=>{ msg.textContent = 'Error de red al enviar feedback.'; });
+        });
+    });
+</script>
+
+<!-- Modal Motivo de No Satisfaccion -->
+<div class="modal fade" id="feedbackModal" tabindex="-1" aria-labelledby="feedbackModalLabel" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="feedbackModalLabel">Cuéntanos por qué no te sirvió</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <div class="form-check mb-2">
+          <input class="form-check-input" type="radio" name="reasonRadio" id="r1" value="no_data">
+          <label class="form-check-label" for="r1">No hubo datos útiles</label>
+        </div>
+        <div class="form-check mb-2">
+          <input class="form-check-input" type="radio" name="reasonRadio" id="r2" value="incorrect">
+          <label class="form-check-label" for="r2">Resultados incorrectos</label>
+        </div>
+        <div class="form-check mb-2">
+          <input class="form-check-input" type="radio" name="reasonRadio" id="r3" value="slow">
+          <label class="form-check-label" for="r3">Demoró demasiado</label>
+        </div>
+        <div class="form-check mb-2">
+          <input class="form-check-input" type="radio" name="reasonRadio" id="r4" value="ui">
+          <label class="form-check-label" for="r4">Interfaz/confuso</label>
+        </div>
+        <div class="form-check mb-2">
+          <input class="form-check-input" type="radio" name="reasonRadio" id="r5" value="other">
+          <label class="form-check-label" for="r5">Otro</label>
+        </div>
+        <textarea id="reasonOtherText" class="form-control" placeholder="Escribe tu comentario (opcional)"></textarea>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+        <button type="button" class="btn btn-primary" id="sendReasonBtn">Enviar</button>
+      </div>
+    </div>
+  </div>
+  </div>
+{% endblock %}

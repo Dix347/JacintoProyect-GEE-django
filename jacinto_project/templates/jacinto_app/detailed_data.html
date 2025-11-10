@@ -1,0 +1,58 @@
+{% extends 'base.html' %}
+
+{% block title %}Datos Detallados del Análisis{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <h2 class="text-center my-4">Datos Detallados del Análisis</h2>
+
+    <div class="card shadow-sm mb-4">
+        <div class="card-header bg-secondary text-white">
+            <h4 class="mb-0">Resultados para AOI: {{ aoi_name }} ({{ start_date|date:"Y-m-d" }} a {{ end_date|date:"Y-m-d" }})</h4>
+        </div>
+        <div class="card-body">
+            {% if df_results %}
+                <div class="table-responsive">
+                    <table class="table table-striped table-bordered table-hover">
+                        <thead class="thead-dark">
+                            <tr>
+                                <th>Año</th>
+                                <th>Mes</th>
+                                <th>NDVI Medio</th>
+                                <th>Temp Media (°C)</th>
+                                <th>Precip Total (mm)</th>
+                                <th>Punto Rocío (°C)</th>
+                                <th>Temporada</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for row in df_results %}
+                                <tr>
+                                    <td>{{ row.year }}</td>
+                                    <td>{{ row.month }}</td>
+                                    <td>{{ row.ndvi_mean|floatformat:3 }}</td>
+                                    <td>{{ row.temp_mean_c|floatformat:2 }}</td>
+                                    <td>{{ row.precip_total_mm|floatformat:2 }}</td>
+                                    <td>{{ row.dewpoint_mean_c|floatformat:2 }}</td>
+                                    <td>{{ row.season }}</td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <div class="alert alert-warning" role="alert">
+                    No hay datos detallados disponibles para este análisis.
+                </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="row mt-4">
+        <div class="col-12 text-center">
+            <a href="{% url 'analysis' %}" class="btn btn-secondary me-2">Volver al Análisis</a>
+            <a href="{% url 'history' %}" class="btn btn-info">Ver Historial</a>
+        </div>
+    </div>
+</div>
+{% endblock %}

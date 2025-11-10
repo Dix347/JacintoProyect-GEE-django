@@ -1,0 +1,39 @@
+                row.get('season', '')
+            ])
+        
+        table = Table(data)
+        table.setStyle(TableStyle([
+            ('BACKGROUND', (0, 0), (-1, 0), colors.grey),
+            ('TEXTCOLOR', (0, 0), (-1, 0), colors.whitesmoke),
+            ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
+            ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
+            ('BOTTOMPADDING', (0, 0), (-1, 0), 12),
+            ('BACKGROUND', (0, 1), (-1, -1), colors.beige),
+            ('GRID', (0, 0), (-1, -1), 1, colors.black)
+        ]))
+        story.append(table)
+
+    doc.build(story)
+    buffer.seek(0)
+
+    response = HttpResponse(buffer, content_type='application/pdf')
+    response['Content-Disposition'] = f'attachment; filename="reporte_jacinto_{latest_search.search_date.strftime("%Y%m%d_%H%M%S")}.pdf"'
+    return response
+
+@login_required
+def clear_history(request):
+    if request.method == 'POST':
+        SearchHistory.objects.filter(user=request.user).delete()
+        return JsonResponse({'success': True, 'message': "Todo el historial ha sido limpiado exitosamente."})
+    return JsonResponse({'success': False, 'message': "Solicitud inválida para limpiar el historial."}, status=400)
+
+@login_required
+def delete_analysis(request, analysis_id):
+    if request.method == 'POST':
+        try:
+            search_item = SearchHistory.objects.get(id=analysis_id, user=request.user)
+            search_item.delete()
+            return JsonResponse({'success': True, 'message': "El análisis ha sido eliminado del historial."})
+        except SearchHistory.DoesNotExist:
+            return JsonResponse({'success': False, 'message': "El análisis no fue encontrado o no tienes permiso para eliminarlo."}, status=404)
+    return JsonResponse({'success': False, 'message': "Solicitud inválida para eliminar el análisis."}, status=400)

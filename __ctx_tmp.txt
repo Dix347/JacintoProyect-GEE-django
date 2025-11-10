@@ -1,0 +1,8 @@
+            var modalImage = imageModal.querySelector('#modalImage');
+            modalImage.src = imageUrl;
+        });
+    });
+{% endblock %}
+
+
+

@@ -1,0 +1,26 @@
+                current_ndvi_prev = predicted_ndvi # El NDVI predicho se convierte en el 'ndvi_prev' para la siguiente predicción
+
+            df_future_predictions = pd.DataFrame(future_ndvi_predictions)
+
+            # Combinar datos históricos (últimos 5 meses) y predicciones (próximos 2 meses) para el gráfico
+            df_combined = pd.concat([df_model[['date', 'ndvi_mean']], df_future_predictions.rename(columns={'ndvi_predicted': 'ndvi_mean'})], ignore_index=True)
+            df_combined['type'] = ['Real'] * len(df_model) + ['Predicción'] * len(df_future_predictions)
+
+            plt.figure(figsize=(12,6))
+            plt.plot(df_combined[df_combined['type'] == 'Real']['date'], df_combined[df_combined['type'] == 'Real']['ndvi_mean'], marker='o', label='NDVI Histórico (últimos 5 meses)')
+            plt.plot(df_combined[df_combined['type'] == 'Predicción']['date'], df_combined[df_combined['type'] == 'Predicción']['ndvi_mean'], linestyle='--', marker='x', label='NDVI Predicho (próximos 2 meses)')
+            plt.title(f'NDVI Histórico y Predicciones Futuras con {model_name}'); plt.xlabel('Fecha'); plt.ylabel('NDVI'); plt.grid(True); plt.legend()
+            buf = BytesIO()
+            plt.savefig(buf, format='png', dpi=75)
+            plt.close()
+            prediction_graph = base64.b64encode(buf.getvalue()).decode('utf-8')
+
+            # Conclusiones de predicciones futuras
+            if not df_future_predictions.empty:
+                best_future_pred = df_future_predictions.loc[df_future_predictions['ndvi_predicted'].idxmax()]
+                worst_future_pred = df_future_predictions.loc[df_future_predictions['ndvi_predicted'].idxmin()]
+                conclusions.append(f"Predicción — mayor NDVI futuro: {best_future_pred['date'].strftime('%Y-%m')} ({best_future_pred['ndvi_predicted']:.3f})")
+                conclusions.append(f"Predicción — menor NDVI futuro: {worst_future_pred['date'].strftime('%Y-%m')} ({worst_future_pred['ndvi_predicted']:.3f})")
+        else:
+            conclusions.append("No hay datos históricos suficientes para entrenar el modelo de predicción (Random Forest).")
+    else:
